@@ -34,7 +34,9 @@ pub fn execute(
 			bail!("Compression method for target `{target}` is {compression}; expected Stored")
 		}
 
-		regions.insert(target.clone(), Region { offset: entry.data_start(), size: entry.size() });
+		let offset =
+			entry.data_start().with_context(|| format!("Failed to get read data for `{target}`"))?;
+		regions.insert(target.clone(), Region { offset, size: entry.size() });
 	}
 
 	let mut file = File::open(apk_path).context("Failed to open APK file for hashing")?;
