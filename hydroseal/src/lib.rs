@@ -44,6 +44,7 @@ pub struct Region {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Manifest {
 	pub targets: BTreeMap<String, Region>,
+	pub hash_algo: HashAlgo,
 
 	pub section1_size: u64,
 	pub section1_hashes: Vec<Vec<u8>>,
@@ -85,7 +86,7 @@ impl Blueprint {
 	}
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub enum HashAlgo {
 	Sha256,
 	Sha512,
@@ -93,17 +94,15 @@ pub enum HashAlgo {
 
 pub fn hash_chunk(data: &[u8], algo: HashAlgo) -> Vec<u8> {
 	match algo {
-		// HashAlgo::Sha256 => _hash_chunk::<sha2::Sha256>(data),
+		HashAlgo::Sha256 => _hash_chunk::<sha2::Sha256>(data),
 		HashAlgo::Sha512 => _hash_chunk::<sha2::Sha512>(data),
-		_ => panic!(),
 	}
 }
 
 pub fn hash_top_level(hashes: &[Vec<u8>], algo: HashAlgo) -> Vec<u8> {
 	match algo {
-		// HashAlgo::Sha256 => _hash_top_level::<sha2::Sha256>(hashes),
+		HashAlgo::Sha256 => _hash_top_level::<sha2::Sha256>(hashes),
 		HashAlgo::Sha512 => _hash_top_level::<sha2::Sha512>(hashes),
-		_ => panic!(),
 	}
 }
 

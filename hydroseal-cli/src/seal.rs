@@ -8,8 +8,7 @@ use std::{
 use anyhow::{bail, ensure};
 use byteorder::{LE, ReadBytesExt};
 use hydroseal::{
-	Action, Blueprint, Manifest, Region, hash_chunk, hash_top_level,
-	sign::{SignatureAlgorithmId, SignerConfig, gen_signing_block},
+	Action, Blueprint, HashAlgo, Manifest, Region, hash_chunk, hash_top_level, sign::{SignatureAlgorithmId, SignerConfig, gen_signing_block}
 };
 use pkcs8::der::{Decode, Encode};
 use x509_cert::Certificate;
@@ -28,9 +27,8 @@ pub fn execute(
 	let private_key_der = ingest_private_key(private_key_path)?;
 	let cert_der = ingest_certificate(cert_path)?;
 
-	let _detected_algo = determine_algo(&cert_der)?;
-	let algo = SignatureAlgorithmId::RsaPkcs1V15Sha512; // debug override
-	let hash_algo = algo.hash_algorithm();
+	let hash_algo = manifest.hash_algo;
+	let sign_algo = determine_algo(&cert_der, hash_algo)?;
 	let apk_size = std::fs::metadata(base_path)?.len();
 
 	let mut digest_file = File::open(base_path)?;
@@ -111,11 +109,11 @@ pub fn execute(
 		hash_algo,
 	);
 
-	println!("Algorithm determined from certificate: {:?}", algo);
+	println!("Algorithm determined from certificate: {:?}", sign_algo);
 	let signer_config = SignerConfig {
 		private_key_der: &private_key_der,
 		certificates_der: vec![&cert_der],
-		signature_algorithm: algo,
+		signature_algorithm: sign_algo,
 		min_sdk_version: 24,
 		max_sdk_version: 0x7FFFFFFF,
 		proof_of_rotation_der: None,
@@ -184,13 +182,19 @@ pub fn ingest_certificate(path: &Path) -> anyhow::Result<Vec<u8>> {
 	}
 }
 
-pub fn determine_algo(cert_der: &[u8]) -> anyhow::Result<SignatureAlgorithmId> {
+pub fn determine_algo(cert_der: &[u8], hash_algo: HashAlgo) -> anyhow::Result<SignatureAlgorithmId> {
 	let cert = Certificate::from_der(cert_der)?;
 	let oid_str = cert.tbs_certificate.subject_public_key_info.algorithm.oid.to_string();
 
 	Ok(match oid_str.as_str() {
-		"1.2.840.113549.1.1.1" => SignatureAlgorithmId::RsaPssSha256,
-		"1.2.840.10045.2.1" => SignatureAlgorithmId::EcdsaP256Sha256,
+		"1.2.840.113549.1.1.1" => match hash_algo {
+			HashAlgo::Sha256 => SignatureAlgorithmId::RsaPkcs1V15Sha256,
+			HashAlgo::Sha512 => SignatureAlgorithmId::RsaPkcs1V15Sha512,
+		},
+		"1.2.840.10045.2.1" => match hash_algo {
+			HashAlgo::Sha256 => SignatureAlgorithmId::EcdsaP256Sha256,
+			HashAlgo::Sha512 => SignatureAlgorithmId::EcdsaP384Sha512,
+		},
 		_ => bail!("Unsupported Public Key OID in certificate: {}", oid_str),
 	})
 }

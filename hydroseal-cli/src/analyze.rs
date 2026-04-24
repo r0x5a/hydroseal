@@ -10,7 +10,12 @@ use zip::{CompressionMethod, ZipArchive};
 
 use crate::common::{APK_SIG_BLOCK_MAGIC, find_eocd_offset, hash_eocd_section, hash_section};
 
-pub fn execute(apk_path: &Path, out_path: &Path, targets: &[String]) -> anyhow::Result<()> {
+pub fn execute(
+	apk_path: &Path,
+	out_path: &Path,
+	targets: &[String],
+	algo: HashAlgo,
+) -> anyhow::Result<()> {
 	println!("Analyzing base APK: {}", apk_path.display());
 
 	ensure!(!targets.is_empty(), "At least one --target must be provided");
@@ -55,18 +60,13 @@ pub fn execute(apk_path: &Path, out_path: &Path, targets: &[String]) -> anyhow::
 
 	let manifest = Manifest {
 		targets: regions,
+		hash_algo: algo,
 
 		section1_size: sig_block_offset,
-		section1_hashes: hash_section(&mut file, 0, sig_block_offset, HashAlgo::Sha512)?,
+		section1_hashes: hash_section(&mut file, 0, sig_block_offset, algo)?,
 		section2_size: sig_block_size + 8,
-		section3_hashes: hash_section(&mut file, cd_offset, eocd_offset, HashAlgo::Sha512)?,
-		section4_hashes: hash_eocd_section(
-			&mut file,
-			eocd_offset,
-			file_len,
-			sig_block_offset,
-			HashAlgo::Sha512,
-		)?,
+		section3_hashes: hash_section(&mut file, cd_offset, eocd_offset, algo)?,
+		section4_hashes: hash_eocd_section(&mut file, eocd_offset, file_len, sig_block_offset, algo)?,
 	};
 	serde_json::to_writer(fs::File::create(out_path)?, &manifest)
 		.context("Failed to write manifest JSON")?;

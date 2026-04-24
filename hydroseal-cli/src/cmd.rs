@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
+use hydroseal::HashAlgo;
 
 #[derive(Debug, Clone, Parser)]
 #[command(name = "hydroseal", about = "APK patching and resigning tool")]
@@ -23,6 +24,10 @@ pub enum Commands {
 		/// Internal ZIP path to a dummy payload target (repeatable)
 		#[arg(long = "target", value_name = "INTERNAL_ZIP_PATH", required = true)]
 		target: Vec<String>,
+
+		/// Hashing algorithm to use in the manifest (default: SHA-512)
+		#[arg(long, value_parser = parse_hash_algo, default_value = "sha512")]
+		algo: HashAlgo,
 	},
 
 	/// Generate a patched and re-signed APK
@@ -52,6 +57,14 @@ pub enum Commands {
 		#[arg(long = "inject", value_name = "INTERNAL_PATH=LOCAL_PATH", value_parser = parse_injection_pair)]
 		inject: Vec<(String, String)>,
 	},
+}
+
+fn parse_hash_algo(s: &str) -> Result<HashAlgo, String> {
+	match s.to_lowercase().as_str() {
+		"sha256" => Ok(HashAlgo::Sha256),
+		"sha512" => Ok(HashAlgo::Sha512),
+		_ => Err(format!("Unsupported hash algorithm: {s}")),
+	}
 }
 
 fn parse_injection_pair(s: &str) -> Result<(String, String), String> {

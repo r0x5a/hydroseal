@@ -11,8 +11,8 @@ fn main() -> anyhow::Result<()> {
 	let cli = Cli::parse();
 
 	match &cli.command {
-		Commands::Analyze { input, manifest, target } => {
-			analyze::execute(input, manifest, target)?;
+		Commands::Analyze { input, manifest, target, algo } => {
+			analyze::execute(input, manifest, target, *algo)?;
 		}
 		Commands::Seal { base, manifest, out, private_key, cert, inject } => {
 			seal::execute(base, manifest, out, private_key, cert, inject)?;
