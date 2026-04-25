@@ -4,6 +4,7 @@ use crate::cmd::{Cli, Commands};
 
 mod analyze;
 mod cmd;
+mod common;
 mod seal;
 
 fn main() -> anyhow::Result<()> {

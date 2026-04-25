@@ -2,7 +2,7 @@ use std::fs::{self, File};
 use std::path::Path;
 
 use anyhow::{Context, ensure};
-use hydroseal::{HashAlgo, analyze};
+use hydroseal::{HashAlgo, apk};
 
 pub fn execute(
 	apk_path: &Path,
@@ -15,7 +15,7 @@ pub fn execute(
 	ensure!(!targets.is_empty(), "At least one --target must be provided");
 
 	let archive = File::open(apk_path).context("Failed to open APK archive for reading")?;
-	let manifest = analyze(archive, targets, algo).context("Failed to analyze APK")?;
+	let manifest = apk::analyze(archive, targets, algo).context("Failed to analyze APK")?;
 
 	serde_json::to_writer(fs::File::create(out_path)?, &manifest)
 		.context("Failed to write manifest JSON")?;

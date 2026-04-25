@@ -7,7 +7,7 @@ use byteorder::{LE, ReadBytesExt};
 use thiserror::Error;
 use zip::{CompressionMethod, ZipArchive};
 
-use crate::{APK_SIG_BLOCK_MAGIC, CHUNK_SIZE, EOCD_MAGIC, HashAlgo, Manifest, Region, hash_chunk};
+use super::{APK_SIG_BLOCK_MAGIC, CHUNK_SIZE, EOCD_MAGIC, HashAlgo, Manifest, Region, hash_chunk};
 
 #[derive(Debug, Error)]
 pub enum AnalyzeError {

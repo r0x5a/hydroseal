@@ -9,7 +9,7 @@ use byteorder::{LE, ReadBytesExt};
 use thiserror::Error;
 use x509_cert::{Certificate, der::Decode};
 
-use crate::{
+use super::{
 	Action, Blueprint, CHUNK_SIZE, EOCD_MAGIC, HashAlgo, Manifest, Region, SignatureBuildError, hash_chunk, hash_top_level, sign::{SignatureAlgorithmId, SignerConfig, gen_signing_block}
 };
 

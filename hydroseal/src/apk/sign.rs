@@ -3,7 +3,7 @@ use std::io::Write;
 use byteorder::{LE, WriteBytesExt};
 use sha2::{Sha256, Sha512};
 
-use crate::{HashAlgo, SignatureBuildError};
+use super::SignatureBuildError;
 
 pub const V2_BLOCK_ID: u32 = 0x7109871a;
 pub const V3_BLOCK_ID: u32 = 0xf05368c0;
@@ -75,24 +75,11 @@ fn write_pair(mut writer: impl Write, id: u32, value: &[u8]) -> std::io::Result<
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 pub enum SignatureAlgorithmId {
-	RsaPssSha256 = 0x0101,
-	RsaPssSha512 = 0x0102,
+	// RsaPssSha256, RsaPssSha512, DsaSha256 are not supported
 	RsaPkcs1V15Sha256 = 0x0103,
 	RsaPkcs1V15Sha512 = 0x0104,
 	EcdsaP256Sha256 = 0x0201,
 	EcdsaP384Sha512 = 0x0202,
-	DsaSha256 = 0x0301,
-}
-
-impl SignatureAlgorithmId {
-	pub fn hash_algorithm(&self) -> HashAlgo {
-		match self {
-			Self::RsaPssSha256 | Self::RsaPkcs1V15Sha256 | Self::EcdsaP256Sha256 | Self::DsaSha256 => {
-				HashAlgo::Sha256
-			}
-			Self::RsaPssSha512 | Self::RsaPkcs1V15Sha512 | Self::EcdsaP384Sha512 => HashAlgo::Sha512,
-		}
-	}
 }
 
 /// The immutable configuration required to generate a signature block.
@@ -115,20 +102,11 @@ fn sign_data(
 	use p384::ecdsa::SigningKey as P384SigningKey;
 	use rsa::RsaPrivateKey;
 	use rsa::pkcs8::DecodePrivateKey as RsaDecodePrivateKey;
-	use rsa::rand_core::OsRng;
-	use signature::{RandomizedSigner, SignatureEncoding, Signer};
+	use signature::{SignatureEncoding, Signer};
 
 	let invalid_key = |e: rsa::pkcs8::Error| SignatureBuildError::InvalidKeyMaterial(e.to_string());
 
 	match algo {
-		SignatureAlgorithmId::RsaPssSha256 => {
-			let key = RsaPrivateKey::from_pkcs8_der(priv_key_der).map_err(invalid_key)?;
-			Ok(rsa::pss::BlindedSigningKey::<Sha256>::new(key).sign_with_rng(&mut OsRng, data).to_vec())
-		}
-		SignatureAlgorithmId::RsaPssSha512 => {
-			let key = RsaPrivateKey::from_pkcs8_der(priv_key_der).map_err(invalid_key)?;
-			Ok(rsa::pss::BlindedSigningKey::<Sha512>::new(key).sign_with_rng(&mut OsRng, data).to_vec())
-		}
 		SignatureAlgorithmId::RsaPkcs1V15Sha256 => {
 			let key = RsaPrivateKey::from_pkcs8_der(priv_key_der).map_err(invalid_key)?;
 			Ok(rsa::pkcs1v15::SigningKey::<Sha256>::new(key).sign(data).to_vec())
@@ -146,9 +124,6 @@ fn sign_data(
 			let key = P384SigningKey::from_pkcs8_der(priv_key_der).map_err(invalid_key)?;
 			let sig: p384::ecdsa::Signature = key.sign(data);
 			Ok(sig.to_vec())
-		}
-		SignatureAlgorithmId::DsaSha256 => {
-			Err(SignatureBuildError::SigningOperationFailed("DSA is deprecated and unsupported".into()))
 		}
 	}
 }
@@ -222,7 +197,7 @@ fn generate_v2_payload(
 	Ok(encode_len_prefixed(&encode_len_prefixed(&signer_block)))
 }
 
-pub fn generate_v3_payload(
+fn generate_v3_payload(
 	top_level_digest: &[u8],
 	config: &SignerConfig,
 ) -> Result<Vec<u8>, SignatureBuildError> {
