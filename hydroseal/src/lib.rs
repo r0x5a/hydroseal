@@ -7,7 +7,17 @@ use serde::{Deserialize, Serialize};
 use sha2::Digest;
 use thiserror::Error;
 
+mod analyze;
+mod seal;
 pub mod sign;
+pub mod utils;
+
+pub use analyze::analyze;
+pub use seal::seal;
+
+pub const EOCD_MAGIC: [u8; 4] = [0x50, 0x4b, 0x05, 0x06];
+pub const APK_SIG_BLOCK_MAGIC: [u8; 16] = *b"APK Sig Block 42";
+pub const CHUNK_SIZE: u64 = 0x100000;
 
 #[derive(Debug, Error)]
 pub enum SignatureBuildError {
@@ -99,7 +109,7 @@ pub fn hash_chunk(data: &[u8], algo: HashAlgo) -> Vec<u8> {
 	}
 }
 
-pub fn hash_top_level(hashes: &[Vec<u8>], algo: HashAlgo) -> Vec<u8> {
+pub fn hash_top_level(hashes: &[&Vec<u8>], algo: HashAlgo) -> Vec<u8> {
 	match algo {
 		HashAlgo::Sha256 => _hash_top_level::<sha2::Sha256>(hashes),
 		HashAlgo::Sha512 => _hash_top_level::<sha2::Sha512>(hashes),
@@ -114,7 +124,7 @@ fn _hash_chunk<S: Digest>(data: &[u8]) -> Vec<u8> {
 	hasher.finalize().to_vec()
 }
 
-fn _hash_top_level<S: Digest>(hashes: &[Vec<u8>]) -> Vec<u8> {
+fn _hash_top_level<S: Digest>(hashes: &[&Vec<u8>]) -> Vec<u8> {
 	let mut hasher = S::new();
 	hasher.update([0x5a]);
 	hasher.update((hashes.len() as u32).to_le_bytes());

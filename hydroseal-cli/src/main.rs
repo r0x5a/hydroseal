@@ -5,7 +5,6 @@ use crate::cmd::{Cli, Commands};
 mod analyze;
 mod cmd;
 mod seal;
-mod common;
 
 fn main() -> anyhow::Result<()> {
 	let cli = Cli::parse();
