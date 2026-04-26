@@ -12,6 +12,24 @@ pub struct Cli {
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum Commands {
+	/// Sign a base APK with a provided certificate and private key and keep the META-INF entries uncompressed
+	Sign {
+		/// Path to the unsigned base APK file
+		input: PathBuf,
+
+		/// Output path for the signed APK
+		#[arg(long)]
+		out: PathBuf,
+
+		/// Private key path (PEM or DER) used to sign the APK
+		#[arg(long = "private-key")]
+		private_key: PathBuf,
+
+		/// Certificate path (PEM or DER) corresponding to the private key, used for signing
+		#[arg(long = "cert")]
+		cert: PathBuf,
+	},
+
 	/// Analyze a base APK and emit an offset manifest
 	Analyze {
 		/// Path to the aligned base APK file

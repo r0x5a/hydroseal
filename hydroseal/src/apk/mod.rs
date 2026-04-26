@@ -8,10 +8,13 @@ use sha2::Digest;
 use thiserror::Error;
 
 mod analyze;
+mod fresh;
+mod layout;
 mod seal;
 mod sign;
 
 pub use analyze::analyze;
+pub use fresh::sign_v2_v3;
 pub use seal::seal;
 
 use crate::HashAlgo;
