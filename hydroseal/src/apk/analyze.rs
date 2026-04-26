@@ -6,6 +6,8 @@ use std::{
 use thiserror::Error;
 use zip::{CompressionMethod, ZipArchive};
 
+use crate::apk::Hashes;
+
 use super::{
 	APK_SIG_BLOCK_MAGIC, HashAlgo, Manifest, Region,
 	layout::{LayoutError, find_eocd_offset, hash_eocd_section, hash_section, read_cd_offset},
@@ -38,27 +40,33 @@ pub enum AnalyzeError {
 	SanityCheckFailed(String),
 }
 
-pub fn analyze(
-	rdr: impl Read + Seek,
-	targets: &[String],
-	algo: HashAlgo,
-) -> Result<Manifest, AnalyzeError> {
+pub fn analyze(rdr: impl Read + Seek, targets: &[String]) -> Result<Manifest, AnalyzeError> {
 	let mut archive = ZipArchive::new(rdr)?;
 
 	println!("Locating target files in APK...");
 	let mut regions = BTreeMap::new();
-	for target in targets {
+
+	let mut proc = |target| -> Result<(), AnalyzeError> {
 		let entry =
-			archive.by_name(target).map_err(|_| AnalyzeError::TargetNotFound(target.clone()))?;
+			archive.by_name(target).map_err(|_| AnalyzeError::TargetNotFound(target.to_string()))?;
 
 		let compression = entry.compression();
 		if compression != CompressionMethod::Stored {
-			return Err(AnalyzeError::UnsupportedCompression(target.clone()));
+			return Err(AnalyzeError::UnsupportedCompression(target.to_string()));
 		}
 
-		let offset = entry.data_start().ok_or_else(|| AnalyzeError::ReadData(target.clone()))?;
-		regions.insert(target.clone(), Region { offset, size: entry.size() });
+		let offset = entry.data_start().ok_or_else(|| AnalyzeError::ReadData(target.to_string()))?;
+		regions.insert(target.to_string(), Region { offset, size: entry.size() });
+		Ok(())
+	};
+
+	for target in targets {
+		proc(target)?;
 	}
+	let _ = proc("META-INF/MANIFEST.MF");
+	let _ = proc("META-INF/CERT.SF");
+	let _ = proc("META-INF/CERT.RSA");
+	let _ = proc("META-INF/CERT.EC");
 
 	let zip_cd = archive.central_directory_start();
 	let mut file = archive.into_inner();
@@ -89,14 +97,21 @@ pub fn analyze(
 	let sig_block_offset = cd_offset - (sig_block_size + 8);
 	println!("APK Sig Block found at offset {sig_block_offset} with size {sig_block_size}");
 
+	let mut calc_hashes = |h| -> Result<Hashes, AnalyzeError> {
+		Ok(Hashes {
+			section1_hashes: hash_section(&mut file, 0, sig_block_offset, h)?,
+			section3_hashes: hash_section(&mut file, cd_offset, eocd_offset, h)?,
+			section4_hashes: hash_eocd_section(&mut file, eocd_offset, file_len, sig_block_offset, h)?,
+		})
+	};
+
 	Ok(Manifest {
 		targets: regions,
-		hash_algo: algo,
 
 		section1_size: sig_block_offset,
-		section1_hashes: hash_section(&mut file, 0, sig_block_offset, algo)?,
 		section2_size: sig_block_size + 8,
-		section3_hashes: hash_section(&mut file, cd_offset, eocd_offset, algo)?,
-		section4_hashes: hash_eocd_section(&mut file, eocd_offset, file_len, sig_block_offset, algo)?,
+
+		sha256_hashes: calc_hashes(HashAlgo::Sha256)?,
+		sha512_hashes: calc_hashes(HashAlgo::Sha512)?,
 	})
 }

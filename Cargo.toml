@@ -4,3 +4,4 @@ members = ["hydroseal", "hydroseal-cli"]
 
 [workspace.dependencies]
 serde = { version = "1.0", features = ["derive"] }
+x509-cert = "0.2.5"

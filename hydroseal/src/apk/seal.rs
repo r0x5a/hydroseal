@@ -13,7 +13,10 @@ use super::{
 	layout::{LayoutError, find_eocd_offset, hash_eocd_section, read_cd_offset},
 	sign::{SignerConfig, gen_signing_block},
 };
-use crate::sign::{KeyParseError, SignKey};
+use crate::{
+	jar::patch_v1_signatures,
+	sign::{KeyParseError, SignKey},
+};
 
 #[derive(Debug, Error)]
 pub enum SealError {
@@ -51,12 +54,13 @@ pub fn seal(
 	cert_der: &[u8],
 	injections: &[(String, String)],
 ) -> Result<Blueprint, SealError> {
-	let hash_algo = manifest.hash_algo;
 	let sign_key = SignKey::from_der(cert_der, private_key_der)?;
-	let key_hash_algo = sign_key.hash_algo();
-	if key_hash_algo != hash_algo {
-		return Err(SealError::HashAlgorithmMismatch { manifest: hash_algo, key: key_hash_algo });
-	}
+	let hash_algo = sign_key.hash_algo();
+	let hashes = match hash_algo {
+		HashAlgo::Sha256 => &manifest.sha256_hashes,
+		HashAlgo::Sha512 => &manifest.sha512_hashes,
+	};
+
 	let apk_size = std::fs::metadata(base_path)?.len();
 
 	let mut digest_file = File::open(base_path)?;
@@ -74,6 +78,8 @@ pub fn seal(
 		hash_eocd_section(&mut digest_file, eocd_offset, apk_size, manifest.section1_size, hash_algo)?;
 
 	let mut regions = Vec::new();
+	let mut v1_injection_data = Vec::new();
+
 	for (key, path) in injections {
 		let Some(&Region { offset, size }) = manifest.targets.get(key) else {
 			return Err(SealError::InjectTargetNotFound(key.clone()));
@@ -93,7 +99,18 @@ pub fn seal(
 		if (data.len() as u64) < size {
 			data.resize(size as usize, 0);
 		}
-		regions.push((offset, size, data));
+		regions.push((offset, size, data.clone()));
+		v1_injection_data.push((key.clone(), offset, size, data));
+	}
+
+	// --- NEW: Process V1 Signatures ---
+	let mut base_apk = File::open(base_path)?;
+	if let Some(v1_regions) =
+		patch_v1_signatures(&mut base_apk, manifest, &sign_key, cert_der, &v1_injection_data)?
+	{
+		regions.extend(v1_regions);
+	} else {
+		eprintln!("No V1 signature files found or V1 signatures are compressed.");
 	}
 	regions.sort_by_key(|x| x.0);
 
@@ -107,7 +124,7 @@ pub fn seal(
 
 	// Re-hash affected chunks with injected data
 	let mut base_apk = File::open(base_path)?;
-	let mut new_section1_hashes = manifest.section1_hashes.clone();
+	let mut new_section1_hashes = hashes.section1_hashes.clone();
 
 	for &chunk_idx in &affected_chunks {
 		// c for chunk, r for region
@@ -138,13 +155,13 @@ pub fn seal(
 
 	let mut new_hashes = Vec::new();
 	new_hashes.extend(&new_section1_hashes);
-	new_hashes.extend(&manifest.section3_hashes);
+	new_hashes.extend(&hashes.section3_hashes);
 	new_hashes.extend(&section4_hashes);
 
 	// Compute new top-level digest and signatures
 	let top_level_digest = hash_top_level(&new_hashes, hash_algo);
 
-	println!("Algorithm determined from certificate: {:?}", key_hash_algo);
+	println!("Algorithm determined from certificate: {:?}", hash_algo);
 	let signer_config = SignerConfig {
 		sign_key: &sign_key,
 		certificates_der: vec![cert_der],

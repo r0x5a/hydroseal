@@ -15,8 +15,8 @@ fn main() -> anyhow::Result<()> {
 		Commands::Sign { input, out, private_key, cert } => {
 			sign::execute(input, out, private_key, cert)?;
 		}
-		Commands::Analyze { input, manifest, target, algo } => {
-			analyze::execute(input, manifest, target, *algo)?;
+		Commands::Analyze { input, manifest, target } => {
+			analyze::execute(input, manifest, target)?;
 		}
 		Commands::Seal { base, manifest, out, private_key, cert, inject } => {
 			seal::execute(base, manifest, out, private_key, cert, inject)?;

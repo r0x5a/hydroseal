@@ -3,7 +3,7 @@ use crate::HashAlgo;
 mod prepare;
 mod sign;
 
-pub use prepare::prepare;
+pub use prepare::{patch_v1_signatures, prepare};
 
 impl HashAlgo {
 	fn digest_attr(&self) -> &'static str {

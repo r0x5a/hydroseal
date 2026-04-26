@@ -16,9 +16,11 @@ pub fn execute(
 	let private_key_der = ingest_private_key(private_key_path)?;
 	let cert_der = ingest_certificate(cert_path)?;
 
+	let start_time = std::time::Instant::now();
 	let blueprint = apk::seal(base_path, &manifest, &private_key_der, &cert_der, injections)?;
+	let duration = start_time.elapsed();
 
-	println!("Blueprint generated with {} actions:", blueprint.actions.len());
+	println!("Blueprint generated in {:2?} with {} actions:", duration, blueprint.actions.len());
 	for (i, action) in blueprint.actions.iter().enumerate() {
 		match action {
 			Action::Copy { offset, size } => println!("  {}: Copy from {offset} (size {size})", i + 1),

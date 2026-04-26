@@ -10,7 +10,10 @@ use super::{
 	},
 	sign::SignerConfig,
 };
-use crate::{apk::sign::gen_signing_block, sign::{KeyParseError, SignKey}};
+use crate::{
+	apk::sign::gen_signing_block,
+	sign::{KeyParseError, SignKey},
+};
 
 #[derive(Debug, Error)]
 pub enum FreshSignError {
@@ -67,7 +70,8 @@ pub fn sign_v2_v3(
 		max_sdk_version: 0x7FFFFFFF,
 		proof_of_rotation_der: None,
 	};
-	let section2 = gen_signing_block(&signer_config, &top_level_digest, None)?;
+	// FIXME: magic heuristic target size for padding
+	let section2 = gen_signing_block(&signer_config, &top_level_digest, Some(16384))?;
 
 	let new_cd_offset = cd_offset + section2.len() as u64;
 	if new_cd_offset > u32::MAX as u64 {

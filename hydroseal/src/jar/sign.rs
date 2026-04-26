@@ -1,10 +1,12 @@
 use crate::sign::SignKey;
 
 impl SignKey {
-	pub fn cms_size(&self) -> Option<usize> {
+	pub fn sig_size(&self) -> usize {
 		match self {
-			SignKey::EcdsaP256(_) | SignKey::EcdsaP384(_) => None,
-			_ => None,
+			SignKey::EcdsaP256(_) => 72,
+			SignKey::EcdsaP384(_) => 104,
+			SignKey::RsaSha256(_) => 256,
+			SignKey::RsaSha512(_) => 256,
 		}
 	}
 

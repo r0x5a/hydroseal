@@ -13,9 +13,9 @@ mod layout;
 mod seal;
 mod sign;
 
-pub use analyze::analyze;
-pub use fresh::sign_v2_v3;
-pub use seal::seal;
+pub use analyze::{analyze, AnalyzeError};
+pub use fresh::{sign_v2_v3, FreshSignError};
+pub use seal::{seal, SealError};
 
 use crate::HashAlgo;
 
@@ -58,11 +58,17 @@ pub struct Region {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Manifest {
 	pub targets: BTreeMap<String, Region>,
-	pub hash_algo: HashAlgo,
 
 	pub section1_size: u64,
-	pub section1_hashes: Vec<Vec<u8>>,
 	pub section2_size: u64,
+
+	pub sha256_hashes: Hashes,
+	pub sha512_hashes: Hashes,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Hashes {
+	pub section1_hashes: Vec<Vec<u8>>,
 	pub section3_hashes: Vec<Vec<u8>>,
 	pub section4_hashes: Vec<Vec<u8>>,
 }
